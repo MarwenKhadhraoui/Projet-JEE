@@ -1,0 +1,109 @@
+@if (api.user(); as user) {
+  @if (menu()) {
+    <button class="veil" aria-label="Fermer le menu" (click)="dismiss()"></button>
+  }
+  <aside [class.expanded]="menu()">
+    <a [routerLink]="['/', api.pages()[0]]" class="logo" (click)="dismiss()"><app-brand /></a>
+    <nav aria-label="Navigation">
+      @for (group of nav(); track group.title) {
+        @if (group.title) {
+          <h3>{{ group.title }}</h3>
+        }
+        @for (key of group.keys; track key) {
+          <a
+            [routerLink]="['/', key]"
+            routerLinkActive="selected"
+            ariaCurrentWhenActive="page"
+            (click)="dismiss()"
+          >
+            <ui-icon [name]="icons[key]" />{{ titles[key] }}
+            @if (key === 'reservations' && pending()) {
+              <span class="nav-num">{{ pending() }}</span>
+            }
+          </a>
+        }
+      }
+    </nav>
+    <div class="nav-bottom">
+      @if (api.demo()) {
+        <button class="demo-picker" (click)="dismiss(); h.open('roles')">
+          <ui-icon name="Monitor" [size]="17" />Mode démo<ui-icon name="ChevronDown" [size]="15" />
+        </button>
+      }
+      <button (click)="api.logout()"><ui-icon name="LogOut" />Déconnexion</button>
+    </div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <button class="icon-btn nav-toggle" (click)="menu.set(true)" aria-label="Ouvrir le menu">
+        <ui-icon name="Menu" [size]="23" />
+      </button>
+      <button class="search-bar" (click)="h.open('chercher')" aria-label="Rechercher">
+        <ui-icon name="Search" /><span>Rechercher…</span><kbd>Ctrl K</kbd>
+      </button>
+      <div class="spacer"></div>
+      <button
+        (click)="h.refresh()"
+        class="icon-btn"
+        title="Actualiser"
+        [disabled]="h.loading()"
+        aria-label="Actualiser"
+      >
+        <ui-icon name="RefreshCw" [size]="17" [class.spin]="h.loading()" />
+      </button>
+      @if (h.admin() || h.desk()) {
+        <button class="icon-btn bell" aria-label="Notifications" (click)="h.open('alertes')">
+          <ui-icon name="Bell" [size]="21" />
+          @if (pending()) {
+            <i></i>
+          }
+        </button>
+      }
+      <div class="separator"></div>
+      <button
+        class="account"
+        (click)="profile.set(!profile())"
+        [attr.aria-expanded]="profile()"
+        aria-label="Menu du compte"
+      >
+        <span class="avatar">{{ initials(user.prenom + ' ' + user.nom) }}</span>
+        <span class="user-name"
+          >{{ user.prenom }} {{ user.nom }}<small>{{ roles[user.role] }}</small></span
+        >
+        <ui-icon name="ChevronDown" [size]="16" />
+      </button>
+      @if (profile()) {
+        <button class="dismiss" (click)="dismiss()" aria-label="Fermer"></button>
+        <div class="floating">
+          <a routerLink="/profil" (click)="dismiss()"><ui-icon name="CircleUserRound" />Mon profil</a>
+          @if (api.demo()) {
+            <button (click)="dismiss(); h.open('roles')"><ui-icon name="Monitor" />Changer de rôle</button>
+          }
+          <button (click)="api.logout()"><ui-icon name="LogOut" />Déconnexion</button>
+        </div>
+      }
+    </header>
+    <main>
+      @if (h.warnings().length) {
+        <div class="notice" role="alert">
+          <ui-icon name="CircleAlert" />
+          <div>
+            @for (err of h.warnings(); track err) {
+              <div>{{ err }}</div>
+            }
+          </div>
+          <button class="link" (click)="h.refresh()">Réessayer</button>
+        </div>
+      }
+      <router-outlet />
+    </main>
+  </div>
+  @for (data of h.modal() ? [h.modal()!] : []; track data) {
+    <app-modal [data]="data" />
+  }
+  @if (h.toast()) {
+    <div class="toast" role="status"><ui-icon name="CircleCheck" />{{ h.toast() }}</div>
+  }
+} @else {
+  <router-outlet />
+}

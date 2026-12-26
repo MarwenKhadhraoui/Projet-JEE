@@ -1,0 +1,183 @@
+<div class="page-head">
+  <div>
+    <h1>{{ heading }}</h1>
+    @if (key === 'chambres') {
+      <p>Consultez les tarifs et les disponibilités par période.</p>
+    }
+    @if (key === 'sejours' && h.desk()) {
+      <p>Pour enregistrer une arrivée, ouvrez une réservation confirmée.</p>
+    }
+  </div>
+  @if (h.canAdd(key)) {
+    <button class="btn primary" [disabled]="h.loading()" (click)="h.open('creer', key)">
+      <ui-icon name="Plus" />{{ addition[key] }}
+    </button>
+  }
+</div>
+@if (key === 'chambres') {
+  <form class="panel availability" ngNativeValidate (ngSubmit)="lookup()">
+    <label
+      >Arrivée<input
+        type="date"
+        name="arrivee"
+        [(ngModel)]="from"
+        [min]="today"
+        (ngModelChange)="available.set(null)"
+        required
+    /></label>
+    <label
+      >Départ<input
+        type="date"
+        name="depart"
+        [(ngModel)]="to"
+        [min]="from"
+        (ngModelChange)="available.set(null)"
+        required
+    /></label>
+    <label
+      >Personnes<input
+        type="number"
+        min="1"
+        name="nombre"
+        [(ngModel)]="count"
+        (ngModelChange)="available.set(null)"
+        required
+    /></label>
+    <button class="btn primary" [disabled]="busy()"><ui-icon name="Search" [size]="17" />Rechercher</button>
+    @if (available()) {
+      <button type="button" class="link" (click)="reset()">Tout afficher</button>
+    }
+  </form>
+}
+@if (h.guest() && key === 'consommations') {
+  <form class="panel availability" ngNativeValidate (ngSubmit)="lookup()">
+    <label>N° de séjour<input type="number" name="sejour" min="1" required [(ngModel)]="stay" /></label>
+    <button class="btn primary" [disabled]="busy()">Consulter</button>
+    <p>
+      {{
+        h.api.demo()
+          ? 'Pour la démo, utilisez le séjour n° 1.'
+          : 'Utilisez le numéro communiqué par la réception.'
+      }}
+    </p>
+  </form>
+}
+@if (error()) {
+  <div class="notice" role="alert">{{ error() }}</div>
+}
+<section class="panel">
+  <div class="tool-row">
+    <label class="field-icon"
+      ><ui-icon name="Search" /><input
+        type="search"
+        placeholder="Rechercher…"
+        aria-label="Filtrer la liste"
+        [ngModel]="query()"
+        (ngModelChange)="query.set($event); offset.set(0)"
+    /></label>
+    @if (options[key] && !available()) {
+      <label class="field-icon compact"
+        ><ui-icon name="ListFilter" /><select
+          aria-label="Filtrer par statut"
+          [ngModel]="filter()"
+          (ngModelChange)="filter.set($event); offset.set(0)"
+        >
+          <option value="">Tous les {{ key === 'chambres' ? 'états' : 'statuts' }}</option>
+          @for (s of options[key]; track s) {
+            <option [value]="s">{{ label(s) }}</option>
+          }
+        </select></label
+      >
+    }
+    <div class="spacer"></div>
+    @if (h.guest() && h.stayId() && key === 'consommations') {
+      <b>Séjour n° {{ h.stayId() }}</b>
+    }
+    <small
+      >{{ filtered().length }}
+      {{
+        available()
+          ? filtered().length > 1
+            ? 'chambres disponibles'
+            : 'chambre disponible'
+          : filtered().length > 1
+            ? 'résultats'
+            : 'résultat'
+      }}</small
+    >
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          @for (c of columns; track c) {
+            <th>{{ c }}</th>
+          }
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (v of list(); track v.row.id) {
+          <tr (click)="open(v.row)">
+            @for (value of v.values; track $index; let first = $first; let last = $last) {
+              <td>
+                @if (first) {
+                  <button class="guest-name">
+                    @if (['clients', 'utilisateurs', 'reservations', 'sejours'].includes(key)) {
+                      <span class="avatar tint-{{ v.row.id % 5 }}">{{ initials(value) }}</span>
+                    }
+                    <span class="clip">{{ value }}</span>
+                  </button>
+                } @else if (last && v.status) {
+                  <span class="badge {{ v.status }}">{{ value }}</span>
+                } @else {
+                  <span class="clip" [title]="value">{{ value }}</span>
+                }
+              </td>
+            }
+            <td>
+              @if (available() && h.desk()) {
+                <button class="link" (click)="$event.stopPropagation(); reserve(v.row)">Réserver</button>
+              } @else {
+                <ui-icon name="ChevronRight" [size]="16" />
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td class="empty" [attr.colspan]="columns.length + 1">
+              {{
+                h.loading()
+                  ? 'Chargement…'
+                  : available()
+                    ? 'Aucune chambre disponible à ces dates.'
+                    : 'Aucun résultat à afficher.'
+              }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (filtered().length > size) {
+    <footer class="pagination">
+      <span>{{ start() + 1 }} – {{ start() + list().length }} sur {{ filtered().length }}</span>
+      <button
+        class="icon-btn"
+        aria-label="Page précédente"
+        [disabled]="!start()"
+        (click)="offset.set(start() - size)"
+      >
+        <ui-icon name="ChevronLeft" />
+      </button>
+      <button
+        class="icon-btn"
+        aria-label="Page suivante"
+        [disabled]="start() + size >= filtered().length"
+        (click)="offset.set(start() + size)"
+      >
+        <ui-icon name="ChevronRight" />
+      </button>
+    </footer>
+  }
+</section>

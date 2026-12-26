@@ -1,0 +1,150 @@
+<div class="page-head">
+  <div>
+    <h1>Tableau de bord</h1>
+    <p class="day">{{ date(today, 'long') }}</p>
+  </div>
+  @if (h.desk()) {
+    <button class="btn primary" (click)="h.open('creer', 'reservations')">
+      <ui-icon name="Plus" />Nouvelle réservation
+    </button>
+  } @else if (h.admin()) {
+    <a class="btn primary" routerLink="/planning"
+      ><ui-icon name="CalendarDays" [size]="17" />Voir le planning</a
+    >
+  } @else {
+    <a class="btn primary" routerLink="/factures"><ui-icon name="ReceiptText" />Voir les factures</a>
+  }
+</div>
+<div class="kpis">
+  @for (card of cards(); track card.text; let i = $index) {
+    <section class="panel kpi">
+      <span class="tile tint-{{ i }}"><ui-icon [name]="card.icon" [size]="22" /></span>
+      <div>
+        <h3>{{ card.text }}</h3>
+        <strong
+          >{{ h.loading() && !h.dashboard() && !h.desk() ? '…' : card.value }}
+          @if (card.unit) {
+            <small>{{ card.unit }}</small>
+          }
+        </strong>
+      </div>
+    </section>
+  }
+</div>
+@if (!h.desk()) {
+  <div class="charts">
+    <app-revenue />
+    @if (h.admin()) {
+      <section class="panel room-chart">
+        <div class="panel-head">
+          <h2>État des chambres</h2>
+          <a class="icon-btn" routerLink="/chambres" aria-label="Voir les chambres"
+            ><ui-icon name="ArrowUpRight"
+          /></a>
+        </div>
+        <div class="ring">
+          <svg viewBox="0 0 140 140" aria-hidden="true">
+            <circle cx="70" cy="70" r="60" fill="none" stroke="#f1f4f5" stroke-width="16" />
+            @for (segment of ring(); track segment.title) {
+              @if (segment.len > 0) {
+                <circle
+                  cx="70"
+                  cy="70"
+                  r="60"
+                  pathLength="100"
+                  fill="none"
+                  [attr.stroke]="segment.color"
+                  stroke-width="16"
+                  [attr.stroke-dasharray]="segment.len + ' 100'"
+                  [attr.stroke-dashoffset]="-segment.offset"
+                />
+              }
+            }
+          </svg>
+          <div>
+            <strong>{{ percent() }}<span>%</span></strong
+            ><small>Occupation</small>
+          </div>
+        </div>
+        <div class="legend">
+          @for (seg of ring(); track seg.title) {
+            <div>
+              <i [style.background]="seg.color"></i>{{ seg.title }}<b>{{ seg.n }}</b>
+            </div>
+          }
+        </div>
+      </section>
+    } @else {
+      <section class="panel summary">
+        <h2>Factures à encaisser</h2>
+        @for (f of h.tables().factures; track f.id) {
+          @if (f.statut === 'NON_PAYEE') {
+            <button (click)="h.open('voir', 'factures', f)">
+              {{ guest(f) }}<b>{{ money(f.montantTotal) }}</b>
+            </button>
+          }
+        }
+        @if (!h.dashboard()?.montantImpaye) {
+          <p>Aucun règlement en attente.</p>
+        }
+      </section>
+    }
+  </div>
+}
+@if (!h.accountant()) {
+  <section class="panel list-panel">
+    <div class="panel-head">
+      @if (h.desk()) {
+        <div class="switch">
+          <button [class.active]="view() === 'recent'" (click)="view.set('recent')">Récentes</button>
+          <button [class.active]="view() === 'in'" (click)="view.set('in')">Arrivées</button>
+          <button [class.active]="view() === 'out'" (click)="view.set('out')">Départs</button>
+        </div>
+      } @else {
+        <h2>Réservations récentes</h2>
+      }
+      <a class="link" routerLink="/reservations">Tout voir <ui-icon name="ArrowRight" [size]="16" /></a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Client</th>
+            <th>Chambre</th>
+            <th>Arrivée</th>
+            <th>Départ</th>
+            <th>Montant</th>
+            <th>Statut</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (b of list(); track b.id) {
+            <tr (click)="open(b)">
+              <td>
+                <button class="guest-name">
+                  <span class="avatar tint-{{ b.clientId % 5 }}">{{ initials(guest(b)) }}</span
+                  >{{ guest(b) }}
+                </button>
+              </td>
+              <td>{{ b.chambreNumero }}</td>
+              <td>{{ date(b.dateArrivee) }}</td>
+              <td>{{ date(b.dateDepart) }}</td>
+              <td>{{ money(b.montantEstime) }}</td>
+              <td>
+                <span class="badge {{ b.statut }}">{{ label(b.statut) }}</span>
+              </td>
+              <td><ui-icon name="ChevronRight" [size]="16" /></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="empty">
+                {{ h.loading() ? 'Chargement…' : 'Aucune réservation à afficher.' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

@@ -1,0 +1,227 @@
+<dialog
+  #box
+  aria-labelledby="modal-title"
+  (cancel)="$event.preventDefault(); close()"
+  (click)="onBackdrop($event)"
+>
+  <div class="dialog-inner">
+    <div class="panel-head">
+      <h2 id="modal-title">{{ heading() }}</h2>
+      <button class="icon-btn" aria-label="Fermer" [disabled]="busy()" (click)="close()">
+        <ui-icon name="X" />
+      </button>
+    </div>
+    @switch (data().mode) {
+      @case ('chercher') {
+        <div class="field-icon">
+          <ui-icon name="Search" /><input
+            type="search"
+            aria-label="Recherche globale"
+            placeholder="Nom, numéro, rubrique…"
+            (input)="search.set($any($event.target).value)"
+          />
+        </div>
+        <div class="choices">
+          @for (key of results().pages; track key) {
+            <button (click)="navigate(key)">
+              <ui-icon [name]="icons[key]" />{{ titles[key] }}<ui-icon name="ArrowRight" />
+            </button>
+          }
+          @for (item of results().records; track item) {
+            <button (click)="h.open('voir', item.k, item.r)">
+              <ui-icon [name]="icons[item.k]" />{{ titleOf(item.r)
+              }}<small>{{ singular[item.k] }} #{{ item.r.id }}</small>
+            </button>
+          }
+          @if (!results().pages.length && !results().records.length) {
+            <p>Aucun résultat.</p>
+          }
+        </div>
+      }
+      @case ('alertes') {
+        <div class="choices">
+          @for (item of pending(); track item.id) {
+            <button (click)="h.open('voir', 'reservations', item)">
+              <ui-icon name="CalendarClock" />{{ guest(item)
+              }}<small>{{ date(item.dateArrivee) }} · Ch. {{ item.chambreNumero }}</small>
+            </button>
+          } @empty {
+            <p>Aucune réservation en attente.</p>
+          }
+        </div>
+      }
+      @case ('roles') {
+        <p>
+          La démo utilise des données fictives. Les modifications sont conservées jusqu’à la déconnexion ou au
+          rechargement.
+        </p>
+        <div class="choices">
+          @for (role of roles; track role) {
+            <button (click)="h.switchRole(role)">
+              <ui-icon name="CircleUserRound" />{{ label(role)
+              }}<ui-icon [name]="role === h.role() ? 'Check' : 'ArrowRight'" />
+            </button>
+          }
+        </div>
+      }
+      @case ('action') {
+        <p>
+          <strong>{{ titleOf(r) }}</strong> · {{ singular[k] }} n° {{ r.id }}
+        </p>
+        @switch (action) {
+          @case ('check-out') {
+            <p>
+              Le séjour sera clôturé et la facture sera générée avec les nuits réservées et les consommations
+              enregistrées.
+            </p>
+          }
+          @case ('confirmer') {
+            <p>
+              Les autres demandes en attente pour la même chambre aux mêmes dates seront refusées
+              automatiquement.
+            </p>
+          }
+          @case ('payer') {
+            <p>Confirmez la réception de {{ money(bill!.montantTotal) }} pour cette facture.</p>
+          }
+          @case ('supprimer') {
+            <p>La suppression est définitive.</p>
+          }
+          @default {
+            <p>Confirmez cette opération pour continuer.</p>
+          }
+        }
+        <div class="actions">
+          <button class="btn secondary" [disabled]="busy()" (click)="close()">Retour</button>
+          <button
+            class="btn"
+            [class.danger]="destructive"
+            [class.primary]="!destructive"
+            [disabled]="busy()"
+            (click)="execute()"
+          >
+            {{ busy() ? 'En cours…' : actions[action] }}
+          </button>
+        </div>
+      }
+      @case ('voir') {
+        <div class="details">
+          @if (bill) {
+            <div class="print-title">GLSI Hotel · Facture</div>
+          }
+          <dl>
+            @for (pair of details(k, r); track $index) {
+              <div>
+                <dt>{{ pair[0] }}</dt>
+                <dd>{{ pair[1] }}</dd>
+              </div>
+            }
+          </dl>
+          @if (bill; as f) {
+            <h3>Détail de la facture</h3>
+            @for (line of f.lignes; track $index) {
+              <div class="invoice-line">
+                <div>
+                  {{ line.designation }}<small>{{ line.quantite }} × {{ money(line.prixUnitaire) }}</small>
+                </div>
+                <b>{{ money(line.sousTotal) }}</b>
+              </div>
+            }
+            <div class="estimate">
+              Total <b>{{ money(f.montantTotal) }}</b>
+            </div>
+            @if (verified() !== null) {
+              <p role="status">
+                {{ verified() ? 'Les montants sont cohérents.' : 'La facture contient un écart de calcul.' }}
+              </p>
+            }
+          }
+          @if (stay && charges().length) {
+            <h3>Consommations</h3>
+            @for (c of charges(); track c.id) {
+              <button class="invoice-line" (click)="h.open('voir', 'consommations', c)">
+                {{ c.quantite }} × {{ titleOf(c) }} <b>{{ money(c.sousTotal) }}</b>
+              </button>
+            }
+          }
+          <div class="actions">
+            @if (h.canDelete(k, r)) {
+              <button class="btn quiet-danger" (click)="h.confirm('supprimer', k, r)">
+                <ui-icon name="Trash2" [size]="16" />Supprimer
+              </button>
+            }
+            @if (client && h.admin()) {
+              @if (client.utilisateurId) {
+                <button class="btn secondary" (click)="h.confirm('dissocier', k, r)">
+                  Dissocier le compte
+                </button>
+              } @else {
+                <button class="btn secondary" (click)="h.open('associer', k, r)">Associer un compte</button>
+              }
+            }
+            @if (active !== null && h.admin() && !(k === 'utilisateurs' && r.id === h.api.user()?.id)) {
+              <button class="btn secondary" (click)="h.confirm(active ? 'desactiver' : 'activer', k, r)">
+                {{ active ? 'Désactiver' : 'Activer' }}
+              </button>
+            }
+            @if (h.canEdit(k, r)) {
+              <button class="btn secondary" (click)="h.open('modifier', k, r)">
+                <ui-icon name="Pencil" [size]="16" />Modifier
+              </button>
+            }
+            @if (b && h.desk()) {
+              @if (b.statut === 'EN_ATTENTE' || b.statut === 'CONFIRMEE') {
+                <button class="btn quiet-danger" (click)="h.confirm('annuler', k, r)">Annuler</button>
+              }
+              @if (b.statut === 'EN_ATTENTE') {
+                <button class="btn secondary" (click)="h.confirm('refuser', k, r)">Refuser</button>
+                <button class="btn primary" (click)="h.confirm('confirmer', k, r)">Confirmer</button>
+              }
+              @if (b.statut === 'CONFIRMEE' && b.dateArrivee <= today && b.dateDepart > today) {
+                <button class="btn primary" (click)="h.confirm('check-in', k, r)">
+                  Enregistrer l’arrivée
+                </button>
+              }
+            }
+            @if (relatedStay(); as s) {
+              <button class="btn primary" (click)="h.open('voir', 'sejours', s)">Voir le séjour</button>
+            }
+            @if (stay && stay.statut === 'EN_COURS' && h.desk()) {
+              <button
+                class="btn secondary"
+                (click)="h.open('creer', 'consommations', undefined, { sejourId: stay.id })"
+              >
+                Ajouter une consommation
+              </button>
+              <button class="btn primary" (click)="h.confirm('check-out', k, r)">
+                Enregistrer le départ
+              </button>
+            }
+            @if (relatedBill(); as invoice) {
+              <button class="btn primary" (click)="h.open('voir', 'factures', invoice)">
+                Voir la facture
+              </button>
+            }
+            @if (bill) {
+              <button class="btn secondary" (click)="print()">
+                <ui-icon name="Printer" [size]="16" />Imprimer
+              </button>
+              @if (h.admin() || h.accountant()) {
+                <button class="btn secondary" [disabled]="busy()" (click)="verify()">Vérifier</button>
+              }
+              @if (bill.statut === 'NON_PAYEE' && (h.desk() || h.accountant())) {
+                <button class="btn primary" (click)="h.confirm('payer', k, r)">Encaisser</button>
+              }
+            }
+          </div>
+        </div>
+      }
+      @default {
+        <app-editor [data]="data()" (close)="close()" (pending)="busy.set($event)" />
+      }
+    }
+    @if (error()) {
+      <div class="notice" role="alert">{{ error() }}</div>
+    }
+  </div>
+</dialog>

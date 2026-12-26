@@ -1,0 +1,158 @@
+<form (ngSubmit)="save()" ngNativeValidate>
+  <div class="form-grid">
+    @for (f of fields; track f.key) {
+      <label [class.wide]="f.full"
+        >{{ f.name }}
+        @if (f.optional) {
+          <span class="optional">(facultatif)</span>
+        }
+        @if (f.type === 'select') {
+          <select
+            [name]="f.key"
+            [attr.name]="f.key"
+            [(ngModel)]="values[f.key]"
+            [required]="!f.optional"
+            [disabled]="saving()"
+          >
+            <option [ngValue]="null" disabled>Choisir…</option>
+            @for (o of f.choices; track o.id) {
+              <option [ngValue]="o.id">{{ o.text }}</option>
+            }
+          </select>
+          @if (!f.choices?.length) {
+            <small>Aucun choix disponible pour le moment.</small>
+          }
+        } @else if (f.type === 'textarea') {
+          <textarea
+            [name]="f.key"
+            [attr.name]="f.key"
+            [(ngModel)]="values[f.key]"
+            rows="2"
+            maxlength="500"
+          ></textarea>
+        } @else if (f.type === 'number') {
+          <input
+            type="number"
+            [name]="f.key"
+            [attr.name]="f.key"
+            [(ngModel)]="values[f.key]"
+            [attr.min]="f.min"
+            [attr.max]="f.max"
+            [attr.step]="f.step"
+            (ngModelChange)="changed(f.key)"
+            required
+          />
+        } @else {
+          <input
+            [type]="f.type || 'text'"
+            [name]="f.key"
+            [attr.name]="f.key"
+            [(ngModel)]="values[f.key]"
+            [attr.maxlength]="f.max"
+            [attr.min]="f.min"
+            [attr.pattern]="f.pattern"
+            [required]="!f.optional"
+            [disabled]="!!f.disabled"
+            [attr.autocomplete]="
+              f.type === 'password'
+                ? f.key === 'ancienMotDePasse'
+                  ? 'current-password'
+                  : 'new-password'
+                : 'off'
+            "
+            (ngModelChange)="changed(f.key)"
+          />
+          @if (f.type === 'tel') {
+            <small>8 à 15 chiffres, avec ou sans indicatif.</small>
+          }
+          @if (f.key === 'motDePasse' || f.key === 'nouveauMotDePasse') {
+            <small>8 caractères minimum, 72 octets maximum.</small>
+          }
+        }
+      </label>
+    }
+    @if (booking) {
+      <label class="wide"
+        >Chambre disponible
+        <select name="chambreId" [(ngModel)]="values['chambreId']" [disabled]="checking()" required>
+          <option [ngValue]="null" disabled>
+            {{
+              checking()
+                ? 'Recherche…'
+                : rooms().length
+                  ? 'Choisir une chambre…'
+                  : 'Aucune chambre disponible'
+            }}
+          </option>
+          @for (r of rooms(); track r.id) {
+            <option [ngValue]="r.id">
+              {{ r.numero }} · {{ r.categorieNom }} · {{ money(r.prixNuit) }} / nuit
+            </option>
+          }
+        </select>
+      </label>
+      @if (room && duration > 0) {
+        <div class="wide estimate">
+          {{ duration }} {{ duration > 1 ? 'nuits' : 'nuit' }} × {{ money(nightly)
+          }}<b>{{ money(nightly * duration) }}</b>
+        </div>
+      }
+    }
+    @if (bundle) {
+      <div class="wide">
+        <label>Services inclus</label>
+        @for (part of lines; track part; let i = $index) {
+          <div class="bundle-line">
+            <select
+              [(ngModel)]="part.serviceId"
+              name="service{{ i }}"
+              attr.name="service{{ i }}"
+              aria-label="Service"
+              required
+            >
+              <option [ngValue]="null" disabled>Choisir un service…</option>
+              @for (s of activeServices; track s.id) {
+                <option [ngValue]="s.id">{{ s.nom }}</option>
+              }
+            </select>
+            <input
+              type="number"
+              min="1"
+              name="qty{{ i }}"
+              attr.name="qty{{ i }}"
+              aria-label="Quantité"
+              required
+              [(ngModel)]="part.quantite"
+            />
+            <button
+              type="button"
+              class="icon-btn"
+              [disabled]="lines.length === 1"
+              aria-label="Retirer le service"
+              (click)="lines.splice(i, 1)"
+            >
+              <ui-icon name="X" />
+            </button>
+          </div>
+        }
+        <button
+          type="button"
+          class="link"
+          (click)="lines.push({ serviceId: null, quantite: 1 })"
+          [disabled]="lines.length >= activeServices.length"
+        >
+          <ui-icon name="Plus" [size]="16" />Ajouter un service
+        </button>
+      </div>
+    }
+  </div>
+  @if (error()) {
+    <div class="notice" role="alert">{{ error() }}</div>
+  }
+  <div class="actions">
+    <button type="button" class="btn secondary" [disabled]="saving()" (click)="close.emit()">Annuler</button>
+    <button class="btn primary" [disabled]="saving() || checking() || (booking && !room)">
+      {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+    </button>
+  </div>
+</form>
